@@ -1,0 +1,229 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Primitives & Hardened Helpers
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() && request.auth.token != null && request.auth.token.email != null && (
+        request.auth.token.email == 'lahirurodrigo.ds@gmail.com' ||
+        (request.auth.token.email is string && request.auth.token.email.lower() == 'lahirurodrigo.ds@gmail.com')
+      );
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isBootstrappedAdmin() ||
+        (request.auth.token != null && request.auth.token.email is string && request.auth.token.email.lower() == 'lahirurodrigo.ds@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // =========================================================================
+    // Validation Blueprints
+    // =========================================================================
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserPermission(data) {
+      return data.keys().hasAll([
+          'workspaceId', 'googleEmail', 'fullName', 'avatarUrl',
+          'role', 'status', 'addedBy', 'addedByUid', 'dateAdded',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'workspaceId', 'googleEmail', 'fullName', 'avatarUrl',
+          'role', 'status', 'addedBy', 'addedByUid', 'dateAdded',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.workspaceId is string && data.workspaceId == 'enterprise_core' &&
+        data.googleEmail is string && data.googleEmail.size() >= 3 && data.googleEmail.size() <= 254 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 200 &&
+        data.avatarUrl is string && data.avatarUrl.size() <= 2048 &&
+        data.role is string && data.role.size() <= 32 &&
+        data.status is string && data.status.size() <= 32 &&
+        data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 254 &&
+        data.addedByUid is string && data.addedByUid.size() >= 1 && data.addedByUid.size() <= 128 &&
+        data.dateAdded is string && data.dateAdded.size() >= 1 && data.dateAdded.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSheetConfig(data) {
+      return data.keys().hasAll([
+          'workspaceId', 'spreadsheetId', 'sheetUrl', 'sheetTitle',
+          'ownerEmail', 'status', 'lastPolledAt', 'blockDuplicatesRealtime',
+          'autoGenerateWalmartSku', 'lockClaimedPoolRows', 'updatedByUid',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'workspaceId', 'spreadsheetId', 'sheetUrl', 'sheetTitle',
+          'ownerEmail', 'status', 'lastPolledAt', 'blockDuplicatesRealtime',
+          'autoGenerateWalmartSku', 'lockClaimedPoolRows', 'updatedByUid',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.workspaceId is string && data.workspaceId == 'enterprise_core' &&
+        data.spreadsheetId is string && data.spreadsheetId.size() <= 128 &&
+        data.sheetUrl is string && data.sheetUrl.size() <= 1024 &&
+        data.sheetTitle is string && data.sheetTitle.size() <= 200 &&
+        data.ownerEmail is string && data.ownerEmail.size() <= 254 &&
+        data.status is string && data.status.size() <= 64 &&
+        data.lastPolledAt is string && data.lastPolledAt.size() <= 64 &&
+        data.blockDuplicatesRealtime is bool &&
+        data.autoGenerateWalmartSku is bool &&
+        data.lockClaimedPoolRows is bool &&
+        data.updatedByUid is string && data.updatedByUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUpcPoolItem(data) {
+      return data.keys().hasAll([
+          'workspaceId', 'upcCode', 'batchNotes', 'dateAdded',
+          'status', 'batchId', 'claimedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'workspaceId', 'upcCode', 'batchNotes', 'dateAdded',
+          'status', 'batchId', 'claimedByUid', 'sheetRow', 'createdAt', 'updatedAt'
+        ]) &&
+        data.workspaceId is string && data.workspaceId == 'enterprise_core' &&
+        data.upcCode is string && data.upcCode.size() >= 8 && data.upcCode.size() <= 16 &&
+        data.batchNotes is string && data.batchNotes.size() <= 500 &&
+        data.dateAdded is string && data.dateAdded.size() >= 1 && data.dateAdded.size() <= 64 &&
+        data.status is string && data.status.size() <= 32 &&
+        data.batchId is string && data.batchId.size() >= 1 && data.batchId.size() <= 64 &&
+        data.claimedByUid is string && data.claimedByUid.size() <= 128 &&
+        (!('sheetRow' in data) || (data.sheetRow is number && data.sheetRow >= 1 && data.sheetRow <= 1000000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMarketplaceListing(data) {
+      return data.keys().hasAll([
+          'workspaceId', 'upcCode', 'listingName', 'platform',
+          'marketplace', 'itemId', 'sku', 'assignedByUid',
+          'assignedByEmail', 'dateAssigned', 'status', 'sheetRow',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'workspaceId', 'upcCode', 'listingName', 'platform',
+          'marketplace', 'itemId', 'sku', 'assignedByUid',
+          'assignedByEmail', 'dateAssigned', 'status', 'sheetRow',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.workspaceId is string && data.workspaceId == 'enterprise_core' &&
+        data.upcCode is string && data.upcCode.size() >= 8 && data.upcCode.size() <= 16 &&
+        data.listingName is string && data.listingName.size() >= 1 && data.listingName.size() <= 500 &&
+        data.platform is string && data.platform.size() <= 32 &&
+        data.marketplace is string && data.marketplace.size() <= 16 &&
+        data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 64 &&
+        data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 100 &&
+        data.assignedByUid is string && data.assignedByUid.size() <= 128 &&
+        data.assignedByEmail is string && data.assignedByEmail.size() <= 254 &&
+        data.dateAssigned is string && data.dateAssigned.size() >= 1 && data.dateAssigned.size() <= 64 &&
+        data.status is string && data.status.size() <= 32 &&
+        data.sheetRow is number && data.sheetRow >= 1 && data.sheetRow <= 1000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLogEntry(data) {
+      return data.keys().hasAll([
+          'workspaceId', 'timestamp', 'actionType', 'userUid',
+          'userEmail', 'upcCode', 'details', 'result', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'workspaceId', 'timestamp', 'actionType', 'userUid',
+          'userEmail', 'upcCode', 'details', 'result', 'createdAt'
+        ]) &&
+        data.workspaceId is string && data.workspaceId == 'enterprise_core' &&
+        data.timestamp is string && data.timestamp.size() >= 1 && data.timestamp.size() <= 64 &&
+        data.actionType is string && data.actionType.size() >= 1 && data.actionType.size() <= 100 &&
+        data.userUid is string && data.userUid.size() <= 128 &&
+        data.userEmail is string && data.userEmail.size() <= 254 &&
+        data.upcCode is string && data.upcCode.size() >= 1 && data.upcCode.size() <= 32 &&
+        data.details is string && data.details.size() >= 1 && data.details.size() <= 500 &&
+        data.result is string && data.result.size() <= 32 &&
+        data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Match Blocks
+    // =========================================================================
+
+    // 1. Trusted Admins Registry
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(adminUid) && isValidAdminRecord(incoming());
+      allow delete: if isSignedIn() && isValidId(adminUid);
+    }
+
+    // 2. Users & Permissions
+    match /users_permissions/{permissionId} {
+      allow get: if isSignedIn() && isValidId(permissionId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(permissionId) && isValidUserPermission(incoming());
+      allow delete: if isSignedIn() && isValidId(permissionId);
+    }
+
+    // 3. Persistent Google Sheet Configuration
+    match /sheet_configs/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(configId) && isValidSheetConfig(incoming());
+      allow delete: if isSignedIn() && isValidId(configId);
+    }
+
+    // 4. Protected UPC Pool
+    match /upc_pool/{upcId} {
+      allow get: if isSignedIn() && isValidId(upcId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(upcId) && isValidUpcPoolItem(incoming());
+      allow delete: if isSignedIn() && isValidId(upcId);
+    }
+
+    // 5. Assigned Marketplace Listings (Amazon & Walmart)
+    match /listings/{listingId} {
+      allow get: if isSignedIn() && isValidId(listingId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(listingId) && isValidMarketplaceListing(incoming());
+      allow delete: if isSignedIn() && isValidId(listingId);
+    }
+
+    // 6. Immutable Audit Log Stream
+    match /audit_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(logId) && isValidAuditLogEntry(incoming());
+      allow delete: if isSignedIn() && isValidId(logId);
+    }
+  }
+}

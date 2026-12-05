@@ -1,0 +1,485 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator registry keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google email address of the administrator.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin record was provisioned."
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "UserPermission": {
+      "title": "UserPermission",
+      "description": "Role-based access control entry mirroring the Users_Permissions Google Sheet tab.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "description": "Enterprise workspace identifier.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "googleEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Google account email address.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Full display name of the user.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Profile photo URL.",
+          "minLength": 0,
+          "maxLength": 512
+        },
+        "role": {
+          "type": "string",
+          "description": "Assigned RBAC role.",
+          "enum": ["Admin", "Catalog Member"],
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "description": "Account access status.",
+          "enum": ["Active", "Revoked"],
+          "maxLength": 32
+        },
+        "addedBy": {
+          "type": "string",
+          "description": "Email of the administrator who granted access.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "addedByUid": {
+          "type": "string",
+          "description": "UID of the administrator who created the record.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "dateAdded": {
+          "type": "string",
+          "description": "ISO date string when access was granted.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "workspaceId",
+        "googleEmail",
+        "fullName",
+        "avatarUrl",
+        "role",
+        "status",
+        "addedBy",
+        "addedByUid",
+        "dateAdded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SheetConfig": {
+      "title": "SheetConfig",
+      "description": "Persistent Google Sheet connection configuration managed by Administrators.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "description": "Enterprise workspace identifier.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "spreadsheetId": {
+          "type": "string",
+          "description": "Google Sheets spreadsheet ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sheetUrl": {
+          "type": "string",
+          "description": "Full Google Sheets URL.",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "sheetTitle": {
+          "type": "string",
+          "description": "Connected spreadsheet title.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "ownerEmail": {
+          "type": "string",
+          "description": "Spreadsheet owner email.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "status": {
+          "type": "string",
+          "description": "Live connection status.",
+          "enum": ["Connected & Syncing (Live)", "Disconnected"],
+          "maxLength": 64
+        },
+        "lastPolledAt": {
+          "type": "string",
+          "description": "ISO timestamp of last poll.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "blockDuplicatesRealtime": {
+          "type": "boolean",
+          "description": "Block duplicate UPC & ASIN in real-time."
+        },
+        "autoGenerateWalmartSku": {
+          "type": "boolean",
+          "description": "Auto-generate Walmart SKU format."
+        },
+        "lockClaimedPoolRows": {
+          "type": "boolean",
+          "description": "Lock claimed pool rows automatically."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "UID of admin who updated the config.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "workspaceId",
+        "spreadsheetId",
+        "sheetUrl",
+        "sheetTitle",
+        "ownerEmail",
+        "status",
+        "lastPolledAt",
+        "blockDuplicatesRealtime",
+        "autoGenerateWalmartSku",
+        "lockClaimedPoolRows",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UpcPoolItem": {
+      "title": "UpcPoolItem",
+      "description": "Protected raw barcode entry mirroring the locked UPC_Pool tab.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "description": "Enterprise workspace identifier.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "upcCode": {
+          "type": "string",
+          "description": "12-digit GS1 UPC-A barcode.",
+          "minLength": 12,
+          "maxLength": 14,
+          "pattern": "^[0-9]{12,14}$"
+        },
+        "batchNotes": {
+          "type": "string",
+          "description": "Batch allocation notes.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "dateAdded": {
+          "type": "string",
+          "description": "Date added to pool.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "description": "Pool availability status.",
+          "enum": ["Available", "Assigned"],
+          "maxLength": 32
+        },
+        "batchId": {
+          "type": "string",
+          "description": "Batch registry identifier.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "claimedByUid": {
+          "type": "string",
+          "description": "UID of user who added or claimed the barcode.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sheetRow": {
+          "type": "number",
+          "description": "Row index in Google Sheet UPC tab."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "workspaceId",
+        "upcCode",
+        "batchNotes",
+        "dateAdded",
+        "status",
+        "batchId",
+        "claimedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MarketplaceListing": {
+      "title": "MarketplaceListing",
+      "description": "Assigned marketplace catalog listing mirroring the Amazon and Walmart tabs.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "description": "Enterprise workspace identifier.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "upcCode": {
+          "type": "string",
+          "description": "12-digit UPC code.",
+          "minLength": 12,
+          "maxLength": 14,
+          "pattern": "^[0-9]{12,14}$"
+        },
+        "listingName": {
+          "type": "string",
+          "description": "Product listing title.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "platform": {
+          "type": "string",
+          "description": "Retail channel platform.",
+          "enum": ["Amazon", "Walmart"],
+          "maxLength": 32
+        },
+        "marketplace": {
+          "type": "string",
+          "description": "Region marketplace code.",
+          "enum": ["US", "CA", "UK", "DE", "JP", "AU", "MX"],
+          "maxLength": 16
+        },
+        "itemId": {
+          "type": "string",
+          "description": "Amazon ASIN or Walmart Item ID.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "sku": {
+          "type": "string",
+          "description": "Standardized merchant SKU.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "assignedByUid": {
+          "type": "string",
+          "description": "UID of user who allocated the listing.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "assignedByEmail": {
+          "type": "string",
+          "description": "Google email of user who allocated the listing.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "dateAssigned": {
+          "type": "string",
+          "description": "ISO date assigned.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "description": "Listing sync status.",
+          "enum": ["Active", "Blocked", "Flagged"],
+          "maxLength": 32
+        },
+        "sheetRow": {
+          "type": "number",
+          "description": "Row index in Google Sheet tab."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "workspaceId",
+        "upcCode",
+        "listingName",
+        "platform",
+        "marketplace",
+        "itemId",
+        "sku",
+        "assignedByUid",
+        "assignedByEmail",
+        "dateAssigned",
+        "status",
+        "sheetRow",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Immutable audit trail record mirroring the Audit_Log Google Sheet tab.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "description": "Enterprise workspace identifier.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Formatted timestamp string.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "actionType": {
+          "type": "string",
+          "description": "Category of catalog or security event.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "userUid": {
+          "type": "string",
+          "description": "Firebase UID of acting user.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userEmail": {
+          "type": "string",
+          "description": "Google email of acting user.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "upcCode": {
+          "type": "string",
+          "description": "Target UPC code or N/A.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "details": {
+          "type": "string",
+          "description": "Detailed description of the event.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "result": {
+          "type": "string",
+          "description": "Outcome of the operation.",
+          "enum": ["SUCCESS", "BLOCKED", "VERIFIED"],
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "workspaceId",
+        "timestamp",
+        "actionType",
+        "userUid",
+        "userEmail",
+        "upcCode",
+        "details",
+        "result",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": "AdminRecord",
+      "description": "Trusted administrator lookup collection."
+    },
+    "/users_permissions/{permissionId}": {
+      "schema": "UserPermission",
+      "description": "Role-based access control table mirroring Users_Permissions sheet tab."
+    },
+    "/sheet_configs/{configId}": {
+      "schema": "SheetConfig",
+      "description": "Persistent Google Sheet connection configuration."
+    },
+    "/upc_pool/{upcId}": {
+      "schema": "UpcPoolItem",
+      "description": "Protected raw barcode pool mirroring UPC_Pool sheet tab."
+    },
+    "/listings/{listingId}": {
+      "schema": "MarketplaceListing",
+      "description": "Assigned marketplace listings mirroring Amazon and Walmart sheet tabs."
+    },
+    "/audit_logs/{logId}": {
+      "schema": "AuditLogEntry",
+      "description": "Immutable audit log stream mirroring Audit_Log sheet tab."
+    }
+  }
+}
